@@ -102,6 +102,8 @@ body::-webkit-scrollbar,
 a {
   color: inherit;
   text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -110,6 +112,13 @@ button {
   background: none;
   color: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+section[id],
+footer[id] {
+  scroll-margin-top: 76px;
 }
 
 img {
@@ -1827,7 +1836,10 @@ img {
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-lg);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   transform: scale(0.92) translateY(18px);
   transition: transform 0.42s var(--ease-out-expo);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.72);
@@ -2953,5 +2965,349 @@ img {
 @media (max-width: 640px) {
   .contact-msg-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   MOBILE & TOUCH OPTIMIZATION (PRESERVES DESIGN, IMPROVES PHONE ERGONOMICS)
+   ========================================================================== */
+.chat-messages {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (hover: none) {
+  .ambient-spotlight,
+  .tilt-card::after {
+    display: none !important;
+  }
+  .project-card:hover,
+  .event-card:hover,
+  .social-card:hover,
+  .cred-card:hover,
+  .cv-choice-card:hover,
+  .social-pill-link:hover,
+  .btn-primary:hover,
+  .btn-gold:hover,
+  .topbar-cta:hover {
+    transform: none;
+  }
+  .idea-row:hover {
+    padding-left: 18px;
+  }
+  .portrait-frame:hover img,
+  .event-card:hover img,
+  .social-card:hover .social-card-media img,
+  .project-card:hover .project-cover img {
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari automatic zoom when focusing form fields */
+  .chat-form input,
+  .contact-msg-form input,
+  .contact-msg-form textarea {
+    font-size: 16px;
+  }
+
+  .ambient-orb {
+    filter: blur(72px);
+    opacity: 0.7;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 56px 0;
+  }
+
+  .hero {
+    padding: 42px 0 56px;
+  }
+
+  .section-split-head {
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+
+  .section-title {
+    font-size: clamp(1.85rem, 7.6vw, 2.4rem);
+  }
+
+  /* Guarantee zero horizontal overflow on narrow phones */
+  .events-grid,
+  .social-grid,
+  .credentials-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  /* Single swipeable row for filter pills so sliding gold indicator stays aligned */
+  .filter-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filter-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 8px 14px;
+    min-height: 36px;
+  }
+
+  .manifesto-main,
+  .manifesto-side {
+    padding: 22px 18px;
+    gap: 18px;
+  }
+
+  .project-card {
+    padding: 20px 18px;
+    gap: 14px;
+  }
+
+  .project-index {
+    font-size: 2.1rem;
+  }
+
+  .project-title {
+    font-size: 1.38rem;
+  }
+
+  .event-card.no-image {
+    padding: 18px;
+    min-height: 224px;
+  }
+
+  .idea-row {
+    padding: 20px 10px;
+  }
+
+  .idea-row:hover {
+    padding-left: 10px;
+  }
+
+  .market-pulse {
+    width: 100%;
+    padding: 10px 14px;
+    gap: 8px 14px;
+  }
+
+  .market-pulse-items {
+    gap: 8px 14px;
+  }
+
+  .footer {
+    padding: 48px 0 calc(36px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .contact-panel {
+    padding: 26px 18px;
+  }
+
+  .contact-top {
+    margin-bottom: 24px;
+  }
+
+  .contact-box {
+    padding: 18px;
+  }
+
+  .contact-cv-bar,
+  .contact-msg-form {
+    padding: 18px;
+  }
+
+  .modal-panel {
+    width: 100%;
+    max-height: 88dvh;
+  }
+
+  .article-panel,
+  .project-modal-panel,
+  .lightbox-panel,
+  .video-panel {
+    padding: 22px 18px;
+  }
+
+  .modal-close {
+    width: 40px;
+    height: 40px;
+    top: 8px;
+  }
+
+  .lightbox-image-wrap img {
+    max-height: 46dvh;
+  }
+
+  .toast {
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+    text-align: center;
+  }
+}
+
+@media (max-width: 540px) {
+  .container {
+    padding: 0 16px;
+  }
+
+  .topbar-inner {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    gap: 8px;
+  }
+
+  .nav-logo {
+    font-size: 1.05rem;
+    gap: 7px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-actions {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .lang-toggle {
+    height: 36px;
+    padding: 0 10px;
+  }
+
+  .topbar-cta {
+    padding: 8px 13px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .hero-kicker {
+    margin-bottom: 14px;
+  }
+
+  .hero-title {
+    font-size: clamp(2.15rem, 9.4vw, 2.8rem);
+    line-height: 1.07;
+    margin-bottom: 18px;
+  }
+
+  .hero-lead {
+    font-size: 0.96rem;
+    line-height: 1.65;
+    margin-bottom: 20px;
+  }
+
+  .hero-pillars {
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .pillar-chip {
+    padding: 6px 11px;
+    font-size: 0.78rem;
+  }
+
+  .hero-cta {
+    gap: 10px;
+  }
+
+  .hero-cta .btn {
+    min-height: 44px;
+    padding: 11px 18px;
+    font-size: 0.86rem;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .portrait-frame {
+    max-width: 100%;
+  }
+
+  .portrait-caption {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .portrait-caption strong {
+    font-size: 1.06rem;
+  }
+
+  .portrait-nums {
+    gap: 12px;
+  }
+
+  .contact-box-actions .btn,
+  .social-pill-link {
+    min-height: 42px;
+  }
+
+  .social-pill-link {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+  }
+
+  /* Emir AI Chatbot mobile ergonomics & safe-area fit */
+  .chat-widget {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-fab {
+    width: 58px;
+    height: 58px;
+  }
+
+  .chat-fab-tooltip {
+    max-width: calc(100vw - 32px);
+    white-space: normal;
+    text-align: center;
+    font-size: 0.74rem;
+    padding: 6px 12px;
+  }
+
+  .chat-panel {
+    width: calc(100vw - 24px);
+    height: min(460px, calc(100dvh - 104px - env(safe-area-inset-bottom, 0px)));
+    max-height: calc(100dvh - 96px - env(safe-area-inset-bottom, 0px));
+    bottom: 68px;
+  }
+
+  .chat-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .chat-send-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .chat-chip {
+    padding: 7px 11px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .portrait-caption {
+    flex-wrap: wrap;
+  }
+
+  .topbar-cta {
+    padding: 7px 11px;
+    font-size: 0.74rem;
   }
 }

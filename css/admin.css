@@ -465,11 +465,48 @@
   .admin-sidebar {
     position: static;
     height: auto;
+    padding: 16px;
+    gap: 14px;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+  .sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sidebar-divider {
+    display: none;
+  }
+  .sidebar-link {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 9px 13px;
+    min-height: 40px;
+  }
+  .sidebar-foot {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .sidebar-foot .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
   .admin-main {
-    padding: 24px 18px 56px;
+    padding: 20px 16px calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari zoom on admin form inputs */
+  .admin-form input,
+  .admin-form textarea,
+  .admin-form select,
+  .auth-form input {
+    font-size: 16px;
   }
 }
 
@@ -478,8 +515,18 @@
   .platform-selector {
     grid-template-columns: minmax(0, 1fr);
   }
+  .overview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .stat-card-link {
+    padding: 16px;
+  }
+  .stat-card-num {
+    font-size: 2rem;
+  }
   .admin-panel-card {
-    padding: 20px 16px;
+    padding: 18px 14px;
   }
   .admin-item-row.reorderable {
     flex-wrap: wrap;
@@ -488,6 +535,15 @@
   .admin-item-row.reorderable .item-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+  .order-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .edit-btn,
+  .delete-btn {
+    min-height: 34px;
+    padding: 6px 13px;
   }
 }
 

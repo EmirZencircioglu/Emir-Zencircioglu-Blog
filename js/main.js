@@ -952,9 +952,13 @@ function initHeroCanvas() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
+  const isCoarsePointer = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+  const isCompactViewport = window.innerWidth <= 768;
   let w = (canvas.width = window.innerWidth);
   let h = (canvas.height = window.innerHeight);
-  const count = Math.min(48, Math.floor((w * h) / 28000));
+  const maxNodes = isCoarsePointer || isCompactViewport ? 20 : 48;
+  const count = Math.min(maxNodes, Math.max(10, Math.floor((w * h) / 28000)));
+  const linkDist = isCoarsePointer || isCompactViewport ? 120 : 145;
   const mouse = { x: w * 0.5, y: h * 0.4 };
 
   const nodes = Array.from({ length: count }, (_, i) => ({
@@ -967,20 +971,31 @@ function initHeroCanvas() {
   }));
 
   window.addEventListener("resize", () => {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
+    const nextW = window.innerWidth;
+    const nextH = window.innerHeight;
+    // Mobil adres çubuğu gizlenip açılırken gereksiz canvas sıfırlamasını önle
+    if (nextW === w && Math.abs(nextH - h) < 120) return;
+    w = canvas.width = nextW;
+    h = canvas.height = nextH;
   });
 
-  window.addEventListener(
-    "mousemove",
-    (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-    },
-    { passive: true }
-  );
+  if (!isCoarsePointer) {
+    window.addEventListener(
+      "mousemove",
+      (e) => {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+      },
+      { passive: true }
+    );
+  }
 
+  let rafId = 0;
   function frame() {
+    if (document.hidden) {
+      rafId = 0;
+      return;
+    }
     ctx.clearRect(0, 0, w, h);
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
 
@@ -991,12 +1006,14 @@ function initHeroCanvas() {
       if (a.x < 0 || a.x > w) a.vx *= -1;
       if (a.y < 0 || a.y > h) a.vy *= -1;
 
-      const dxm = mouse.x - a.x;
-      const dym = mouse.y - a.y;
-      const dm = Math.hypot(dxm, dym);
-      if (dm < 170) {
-        a.x -= dxm * 0.0025;
-        a.y -= dym * 0.0025;
+      if (!isCoarsePointer) {
+        const dxm = mouse.x - a.x;
+        const dym = mouse.y - a.y;
+        const dm = Math.hypot(dxm, dym);
+        if (dm < 170) {
+          a.x -= dxm * 0.0025;
+          a.y -= dym * 0.0025;
+        }
       }
 
       ctx.beginPath();
@@ -1009,8 +1026,8 @@ function initHeroCanvas() {
       for (let j = i + 1; j < nodes.length; j++) {
         const b = nodes[j];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (dist < 145) {
-          const alpha = (1 - dist / 145) * (isLight ? 0.14 : 0.18);
+        if (dist < linkDist) {
+          const alpha = (1 - dist / linkDist) * (isLight ? 0.14 : 0.18);
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
@@ -1020,9 +1037,15 @@ function initHeroCanvas() {
         }
       }
     }
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !rafId) {
+      rafId = requestAnimationFrame(frame);
+    }
+  });
+  rafId = requestAnimationFrame(frame);
 }
 
 function initNavIndicator() {
@@ -1453,25 +1476,37 @@ function initChatbot(data) {
 
 function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
   const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const getPad = () => (window.innerWidth <= 540 ? 14 : 24);
-  const getSize = () => fab.offsetWidth || (window.innerWidth <= 540 ? 60 : 72);
+  const isTouchDevice = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+  const getViewportW = () => window.visualViewport?.width || window.innerWidth;
+  const getViewportH = () => window.visualViewport?.height || window.innerHeight;
+  const getPad = () => (getViewportW() <= 540 ? 12 : 24);
+  const getSize = () => fab.offsetWidth || (getViewportW() <= 540 ? 58 : 72);
 
-  let posX = window.innerWidth - getSize() - getPad();
-  let posY = window.innerHeight - getSize() - getPad();
-  let vx = -1.15;
-  let vy = -0.82;
+  let posX = getViewportW() - getSize() - getPad();
+  let posY = getViewportH() - getSize() - getPad();
+  let vx = isTouchDevice ? -0.82 : -1.15;
+  let vy = isTouchDevice ? -0.6 : -0.82;
   let mouseX = posX;
   let mouseY = posY;
   let isHovering = false;
   let phase = 0;
 
-  window.addEventListener("mousemove", (e) => {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-  }, { passive: true });
+  if (!isTouchDevice) {
+    window.addEventListener("mousemove", (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+    }, { passive: true });
+    fab.addEventListener("mouseenter", () => { isHovering = true; });
+    fab.addEventListener("mouseleave", () => { isHovering = false; });
+  }
 
-  fab.addEventListener("mouseenter", () => { isHovering = true; });
-  fab.addEventListener("mouseleave", () => { isHovering = false; });
+  // Mobil klavye açıldığında sohbet akışını en alta hizala
+  window.visualViewport?.addEventListener("resize", () => {
+    if (widget.classList.contains("open")) {
+      const msgs = document.getElementById("chatMessages");
+      if (msgs) msgs.scrollTop = msgs.scrollHeight;
+    }
+  });
 
   // Ziyaretçinin dikkatini çekmek için periyodik konuşma balonu
   const teasers = [
@@ -1482,7 +1517,7 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
   ];
   let teaserIdx = 0;
   function showTeaserBriefly() {
-    if (widget.classList.contains("open") || !tooltipEl) return;
+    if (document.hidden || widget.classList.contains("open") || !tooltipEl) return;
     tooltipEl.textContent = teasers[teaserIdx % teasers.length];
     teaserIdx += 1;
     fab.classList.add("is-peeking");
@@ -1491,22 +1526,29 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
   setTimeout(showTeaserBriefly, 1800);
   setInterval(showTeaserBriefly, 7500);
 
+  let orbRafId = 0;
   function tick() {
+    if (document.hidden) {
+      orbRafId = 0;
+      return;
+    }
+    const vw = getViewportW();
+    const vh = getViewportH();
     const size = getSize();
     const pad = getPad();
     const minX = pad;
-    const maxX = Math.max(minX, window.innerWidth - size - pad);
-    const minY = Math.min(88, Math.max(16, window.innerHeight * 0.14));
-    const maxY = Math.max(minY, window.innerHeight - size - pad);
+    const maxX = Math.max(minX, vw - size - pad);
+    const minY = Math.min(88, Math.max(16, vh * 0.14));
+    const maxY = Math.max(minY, vh - size - pad);
     const isOpen = widget.classList.contains("open");
     const heroEl = document.getElementById("hero");
-    const roamCutoff = heroEl ? Math.max(360, heroEl.offsetHeight * 0.72) : Math.max(360, window.innerHeight * 0.65);
+    const roamCutoff = heroEl ? Math.max(300, heroEl.offsetHeight * 0.65) : Math.max(320, vh * 0.6);
     const isScrolledPastTop = window.scrollY > roamCutoff;
 
     if (isOpen || prefersReduced || isScrolledPastTop) {
       // Sayfa aşağı kaydırıldığında veya sohbet açıldığında sağ alt köşeye yumuşakça konumlan
-      posX += (maxX - posX) * 0.14;
-      posY += (maxY - posY) * 0.14;
+      posX += (maxX - posX) * 0.16;
+      posY += (maxY - posY) * 0.16;
 
       if (tooltipEl) {
         tooltipEl.style.top = "auto";
@@ -1515,7 +1557,7 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
         fab.classList.remove("tooltip-left");
       }
 
-      if (isOpen || prefersReduced) {
+      if (isOpen || prefersReduced || isTouchDevice) {
         fab.style.setProperty("--eye-x", "0px");
         fab.style.setProperty("--eye-y", "0px");
       } else {
@@ -1528,14 +1570,14 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
       }
 
       fab.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0) rotate(0deg)`;
-      requestAnimationFrame(tick);
+      orbRafId = requestAnimationFrame(tick);
       return;
     }
 
     phase += 0.032;
     const cx = posX + size / 2;
     const cy = posY + size / 2;
-    const dist = Math.hypot(mouseX - cx, mouseY - cy);
+    const dist = isTouchDevice ? 999 : Math.hypot(mouseX - cx, mouseY - cy);
 
     // İmleç yaklaşınca tıklamayı kolaylaştırmak için top nazikçe yavaşlar
     const speedFactor = isHovering ? 0.06 : dist < 130 ? 0.28 : 1;
@@ -1569,7 +1611,7 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
         tooltipEl.style.top = "auto";
         tooltipEl.style.bottom = "calc(100% + 12px)";
       }
-      fab.classList.toggle("tooltip-right", posX > window.innerWidth - 220);
+      fab.classList.toggle("tooltip-right", posX > vw - 220);
       fab.classList.toggle("tooltip-left", posX < 180);
     }
 
@@ -1584,10 +1626,15 @@ function initRoamingFaceOrb(widget, fab, tooltipEl, firstName) {
     fab.style.setProperty("--eye-x", `${eyeX.toFixed(2)}px`);
     fab.style.setProperty("--eye-y", `${eyeY.toFixed(2)}px`);
 
-    requestAnimationFrame(tick);
+    orbRafId = requestAnimationFrame(tick);
   }
 
-  requestAnimationFrame(tick);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !orbRafId) {
+      orbRafId = requestAnimationFrame(tick);
+    }
+  });
+  orbRafId = requestAnimationFrame(tick);
 }
 
 /* ==========================================================================
