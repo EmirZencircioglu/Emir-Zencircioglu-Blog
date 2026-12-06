@@ -287,6 +287,20 @@ async function loadAutomationInfo() {
     statusEl.textContent = `Son bot kontrolü: ${info.botLastRun.time} · Eklenen: ${info.botLastRun.added}${info.botLastRun.error ? ` · Hata: ${info.botLastRun.error}` : ""}`;
   }
   updateGeminiStatusUI(info);
+  updateInstagramStatusUI(info);
+}
+
+function updateInstagramStatusUI(info) {
+  const igStatus = document.getElementById("igStatusText");
+  if (info.igUserId && info.igUserId !== "me") {
+    setVal("igUserIdInput", info.igUserId);
+  }
+  if (!igStatus) return;
+  if (info.igConfigured) {
+    igStatus.textContent = `Bağlı ✓ (5 dk otomatik takip + otomatik token yenileme) · Token: ${info.igMasked || "****"}`;
+  } else {
+    igStatus.textContent = "Henüz resmi Instagram API bağlı değil.";
+  }
 }
 
 function updateGeminiStatusUI(info) {
@@ -337,6 +351,45 @@ function renderFeedsList(feeds) {
 }
 
 function initAutomationControls() {
+  document.getElementById("formInstagramSync")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const igAccessToken = val("igAccessTokenInput");
+    const igUserId = val("igUserIdInput");
+    showToast("Instagram gönderileri çekiliyor...");
+    const res = await fetch("/api/admin/sync/instagram", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ igAccessToken, igUserId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setVal("igAccessTokenInput", "");
+      updateInstagramStatusUI(data);
+      showToast(`Instagram bağlandı! ${data.added} yeni gönderi eklendi.`);
+      await loadAdminContent();
+    } else {
+      showToast(data.error || "Instagram bağlantısı başarısız.", true);
+    }
+  });
+
+  document.getElementById("clearIgSyncBtn")?.addEventListener("click", async () => {
+    if (!confirm("Kayıtlı Instagram API bağlantısını kaldırmak istediğine emin misin?")) return;
+    const res = await fetch("/api/admin/sync/instagram", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clear: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      setVal("igAccessTokenInput", "");
+      setVal("igUserIdInput", "");
+      updateInstagramStatusUI(data);
+      showToast("Instagram bağlantısı kaldırıldı.");
+    } else {
+      showToast(data.error || "İşlem başarısız.", true);
+    }
+  });
+
   document.getElementById("formFeedBot")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const platform = val("feedPlatform");

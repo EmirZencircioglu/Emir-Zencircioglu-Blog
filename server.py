@@ -1137,10 +1137,109 @@ def run_feed_bot_once() -> dict:
         except Exception as e:
             errors.append(f"GitHub: {e}")
 
+    # Kayıtlı resmi Instagram Graph API token'ı varsa otomatik yenile ve yeni gönderileri çek
+    secret_data = load_secret() or {}
+    if secret_data.get("ig_access_token"):
+        try:
+            active_token = maybe_refresh_instagram_token(secret_data)
+            added_total += sync_instagram_graph_api(
+                secret_data.get("ig_user_id") or "me",
+                active_token,
+            )
+        except Exception as e:
+            errors.append(f"Instagram: {e}")
+
     BOT_LAST_RUN["time"] = datetime.now(TR_TZ).strftime("%H:%M:%S")
     BOT_LAST_RUN["added"] = added_total
     BOT_LAST_RUN["error"] = "; ".join(errors) if errors else None
     return {"added": added_total, "errors": errors, "lastRun": BOT_LAST_RUN["time"]}
+
+
+def maybe_refresh_instagram_token(secret_data: dict) -> str:
+    """60 günlük Instagram long-lived token'ını 25 günü geçince otomatik yeniler."""
+    token = str(secret_data.get("ig_access_token") or "").strip()
+    if not token:
+        return ""
+    last_ref = int(secret_data.get("ig_token_refreshed_at") or 0)
+    now_ts = int(time.time())
+    if last_ref and (now_ts - last_ref) < 25 * 86400:
+        return token
+    refresh_url = (
+        "https://graph.instagram.com/refresh_access_token"
+        f"?grant_type=ig_refresh_token&access_token={urllib.request.quote(token)}"
+    )
+    try:
+        req = urllib.request.Request(refresh_url, headers={"User-Agent": "PersonalBlogSync/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        new_token = str(payload.get("access_token") or "").strip()
+        if new_token:
+            secret_data["ig_access_token"] = new_token
+            secret_data["ig_token_refreshed_at"] = now_ts
+            _write_secret_file(secret_data)
+            print("[Instagram] Long-lived token otomatik yenilendi.", flush=True)
+            return new_token
+    except Exception as e:
+        print(f"[Instagram] Token yenileme atlandı: {e}", flush=True)
+    return token
+
+
+def sync_instagram_graph_api(ig_user_id: str | None = None, ig_token: str | None = None) -> int:
+    """Resmi Instagram Graph API (Instagram Login) üzerinden son paylaşımları çeker."""
+    secret_data = load_secret() or {}
+    token = str(ig_token or secret_data.get("ig_access_token") or "").strip()
+    if not token:
+        raise ValueError("Instagram Access Token gerekli.")
+    target_id = str(ig_user_id or secret_data.get("ig_user_id") or "me").strip() or "me"
+    api_url = (
+        f"https://graph.instagram.com/{urllib.request.quote(target_id)}/media"
+        "?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
+        f"&limit=10&access_token={urllib.request.quote(token)}"
+    )
+    try:
+        req = urllib.request.Request(api_url, headers={"User-Agent": "PersonalBlogSync/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            ig_resp = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            err_json = json.loads(e.read().decode("utf-8", errors="ignore"))
+            detail = str((err_json.get("error") or {}).get("message") or "")
+        except Exception:
+            pass
+        raise RuntimeError(f"Instagram API hatası ({e.code}){': ' + detail[:180] if detail else ''}") from e
+
+    with CONTENT_LOCK:
+        content = load_content()
+        existing_urls = {p.get("url") for p in content.get("socialPosts", [])}
+        new_posts = []
+        for media in ig_resp.get("data", []):
+            permalink = media.get("permalink")
+            if not permalink or permalink in existing_urls:
+                continue
+            caption = (media.get("caption") or "Instagram Paylaşımı").strip()
+            first_line = caption.splitlines()[0][:90] if caption else "Instagram Paylaşımı"
+            raw_img = media.get("thumbnail_url") if media.get("media_type") == "VIDEO" else media.get("media_url")
+            saved_img = download_image_safely(raw_img) if raw_img else None
+            post_dt = parse_any_datetime(media.get("timestamp"))
+            new_posts.append({
+                "id": f"ig-{uuid.uuid4().hex[:8]}",
+                "platform": "instagram",
+                "platformLabel": "Instagram",
+                "date": format_tr_date(post_dt),
+                "title": first_line,
+                "excerpt": caption[:240],
+                "image": saved_img,
+                "metric": "Instagram",
+                "url": permalink,
+            })
+            existing_urls.add(permalink)
+
+        if new_posts:
+            for post in reversed(new_posts):
+                content.setdefault("socialPosts", []).insert(0, post)
+            save_content(content)
+        return len(new_posts)
 
 
 def sync_github_user_repos(gh_user: str) -> int:
@@ -1431,6 +1530,7 @@ class BlogHandler(BaseHTTPRequestHandler):
                     "githubUsername": content.get("profile", {}).get("githubUsername", ""),
                     "igUserId": secret_data.get("ig_user_id", ""),
                     "igConfigured": bool(secret_data.get("ig_access_token")),
+                    "igMasked": mask_gemini_key(secret_data.get("ig_access_token")),
                     "geminiConfigured": bool(gemini_key),
                     "geminiSource": gemini_source,
                     "geminiMasked": mask_gemini_key(gemini_key),
@@ -1703,63 +1803,51 @@ class BlogHandler(BaseHTTPRequestHandler):
         if path == "/api/admin/sync/instagram":
             body = self._read_json_body(8192) or {}
             secret_data = load_secret() or {}
-            ig_user_id = str(body.get("igUserId") or secret_data.get("ig_user_id") or "").strip()
-            ig_token = str(body.get("igAccessToken") or secret_data.get("ig_access_token") or "").strip()
 
-            if not ig_user_id or not ig_token:
-                self._send_json(400, {"error": "Instagram Kullanıcı ID ve Access Token gerekli."})
+            if body.get("clear") is True:
+                secret_data.pop("ig_access_token", None)
+                secret_data.pop("ig_user_id", None)
+                secret_data.pop("ig_token_refreshed_at", None)
+                _write_secret_file(secret_data)
+                self._send_json(200, {"ok": True, "igConfigured": False, "igMasked": None})
                 return
 
-            # Bilgileri şifreli sunucu dosyasında sakla (sonraki senkronizasyonlarda tekrar girmek gerekmez)
-            if body.get("igUserId") or body.get("igAccessToken"):
-                secret_data["ig_user_id"] = ig_user_id
-                secret_data["ig_access_token"] = ig_token
-                _write_secret_file(secret_data)
+            raw_uid = str(body.get("igUserId") or "").strip()
+            raw_token = str(body.get("igAccessToken") or "").strip()
+            ig_user_id = raw_uid or str(secret_data.get("ig_user_id") or "").strip() or "me"
+            ig_token = raw_token or str(secret_data.get("ig_access_token") or "").strip()
 
-            api_url = (
-                f"https://graph.instagram.com/{ig_user_id}/media"
-                f"?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
-                f"&limit=8&access_token={urllib.request.quote(ig_token)}"
-            )
+            if not ig_token:
+                self._send_json(400, {"error": "Instagram Access Token gerekli."})
+                return
+
             try:
-                req = urllib.request.Request(api_url, headers={"User-Agent": "PersonalBlogSync/1.0"})
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    ig_resp = json.loads(resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as e:
-                self._send_json(400, {"error": f"Instagram Graph API hatası: {e.code}"})
+                added = sync_instagram_graph_api(ig_user_id, ig_token)
+            except (ValueError, RuntimeError) as e:
+                self._send_json(400, {"error": str(e)})
                 return
             except Exception as e:
                 self._send_json(500, {"error": f"Instagram bağlantısı başarısız: {e}"})
                 return
 
-            content = load_content()
-            existing_urls = {p.get("url") for p in content.get("socialPosts", [])}
-            added = 0
-            for media in ig_resp.get("data", []):
-                permalink = media.get("permalink")
-                if not permalink or permalink in existing_urls:
-                    continue
-                caption = (media.get("caption") or "Instagram Paylaşımı").strip()
-                first_line = caption.splitlines()[0][:90] if caption else "Instagram Paylaşımı"
-                raw_img = media.get("thumbnail_url") if media.get("media_type") == "VIDEO" else media.get("media_url")
-                saved_img = download_image_safely(raw_img) if raw_img else None
-                new_post = {
-                    "id": f"ig-{uuid.uuid4().hex[:8]}",
-                    "platform": "instagram",
-                    "platformLabel": "Instagram",
-                    "date": format_tr_date(),
-                    "title": first_line,
-                    "excerpt": caption[:240],
-                    "image": saved_img,
-                    "metric": "Instagram",
-                    "url": permalink,
-                }
-                content.setdefault("socialPosts", []).insert(0, new_post)
-                existing_urls.add(permalink)
-                added += 1
+            # Yalnızca doğrulama başarılıysa şifreli sunucu dosyasında sakla
+            if raw_token or raw_uid:
+                secret_data["ig_user_id"] = ig_user_id
+                secret_data["ig_access_token"] = ig_token
+                if raw_token:
+                    secret_data["ig_token_refreshed_at"] = int(time.time())
+                _write_secret_file(secret_data)
 
-            save_content(content)
-            self._send_json(200, {"ok": True, "added": added})
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "added": added,
+                    "igConfigured": True,
+                    "igUserId": "" if ig_user_id == "me" else ig_user_id,
+                    "igMasked": mask_gemini_key(ig_token),
+                },
+            )
             return
 
         if path == "/api/admin/upload":

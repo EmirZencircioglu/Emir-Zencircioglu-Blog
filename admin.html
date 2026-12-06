@@ -529,10 +529,32 @@
         </div>
 
         <div class="admin-grid">
-          <!-- GitHub & RSS Bot -->
+          <!-- Resmi Instagram API, GitHub & RSS Bot -->
           <div class="admin-panel-card">
-            <h2>7/24 Otomatik Takip Botu</h2>
-            <p class="view-desc" style="margin-bottom: 14px;"><strong>rss.app</strong> üzerinden Instagram veya YouTube kanalın için aldığın RSS adresini ekle. Sunucu botu her 10 dakikada bir kontrol edip yeni gönderileri otomatik yayınlar.</p>
+            <h2>Resmi Instagram API (7/24 Ücretsiz Otomatik Takip)</h2>
+            <p class="view-desc" style="margin-bottom: 14px;">Meta Developers üzerinden aldığın ücretsiz <strong>Instagram Access Token</strong>'ı bir kez gir; sunucun her 5 dakikada bir yeni Instagram paylaşımlarını fotoğrafıyla otomatik çeker ve token'ı süresi dolmadan kendi yeniler.</p>
+            <form id="formInstagramSync" class="admin-form">
+              <div class="field-row">
+                <label class="field">
+                  <span>Instagram Access Token</span>
+                  <input type="password" id="igAccessTokenInput" placeholder="IGAA... (Meta Developers)" autocomplete="off" />
+                </label>
+                <label class="field">
+                  <span>Kullanıcı ID (Opsiyonel)</span>
+                  <input type="text" id="igUserIdInput" placeholder="Boş bırak → otomatik (me)" />
+                </label>
+              </div>
+              <div class="field-row">
+                <button type="submit" class="btn btn-primary btn-sm">Bağla &amp; Şimdi Çek</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="clearIgSyncBtn">Bağlantıyı Kaldır</button>
+              </div>
+              <p class="mono-sub" id="igStatusText">Durum kontrol ediliyor...</p>
+            </form>
+
+            <hr class="admin-divider" />
+
+            <h2>7/24 RSS / Feed Takip Botu (YouTube &amp; Diğer)</h2>
+            <p class="view-desc" style="margin-bottom: 14px;">YouTube kanalı veya başka bir RSS adresini ekle. Sunucu botu her 5 dakikada bir kontrol edip yeni gönderileri otomatik yayınlar.</p>
             <form id="formFeedBot" class="admin-form">
               <div class="field-row">
                 <label class="field">
@@ -613,11 +635,15 @@
             <h2>Nasıl Çalışır?</h2>
             <div class="guide-blocks">
               <div class="guide-item">
-                <strong>1. Instagram & YouTube (7/24 Takip Botu)</strong>
-                <p>Soldan eklediğin <code>rss.app</code> veya YouTube RSS adresleri sunucu tarafından 10 dakikada bir otomatik taranır. Yeni paylaşım bulunduğunda fotoğrafıyla birlikte bloguna eklenir.</p>
+                <strong>1. Resmi Instagram API (Ömür Boyu Ücretsiz)</strong>
+                <p>Profesyonel (Creator) Instagram hesabınla <code>developers.facebook.com</code> üzerinden <em>Instagram API with Instagram Login</em> token'ı oluşturup soldaki kutuya yapıştır. Sunucu her 5 dk yeni gönderini çeker ve token'ı 25 günde bir otomatik yeniler.</p>
               </div>
               <div class="guide-item">
-                <strong>2. GitHub (Anlık Push / Release)</strong>
+                <strong>2. YouTube &amp; RSS (7/24 Takip Botu)</strong>
+                <p>Soldan eklediğin YouTube RSS adresleri sunucu tarafından 5 dakikada bir otomatik taranır. Yeni paylaşım bulunduğunda fotoğrafıyla birlikte bloguna eklenir.</p>
+              </div>
+              <div class="guide-item">
+                <strong>3. GitHub (Anlık Push / Release)</strong>
                 <p>GitHub reponda <code>Settings → Webhooks → Add webhook</code> bölümüne gir. <strong>Payload URL</strong> kısmına yukarıdaki Webhook URL'ini, <strong>Content type</strong> olarak <code>application/json</code>, <strong>Secret</strong> kısmına da Gizli Anahtarı yapıştır.</p>
               </div>
             </div>
