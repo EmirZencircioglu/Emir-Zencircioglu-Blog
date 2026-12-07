@@ -680,29 +680,33 @@ img {
 
 @media (max-width: 640px) {
   .hero-quick-jump {
-    margin-bottom: 26px;
-    padding: 14px;
+    margin-bottom: 34px;
+    padding: 18px 16px;
+    gap: 14px;
+  }
+  .quick-jump-head {
+    gap: 6px 12px;
   }
   .quick-jump-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: 10px;
   }
   .quick-jump-btn {
-    padding: 10px 10px;
-    font-size: 0.8rem;
-    min-height: 42px;
+    padding: 11px 12px;
+    font-size: 0.82rem;
+    min-height: 44px;
   }
 }
 
 @media (max-width: 540px) {
   .topbar-nav {
-    padding: 3px;
-    gap: 2px;
+    padding: 4px 5px;
+    gap: 4px;
   }
   .topbar-nav-link {
-    padding: 6px 11px;
-    font-size: 0.76rem;
-    min-height: 34px;
+    padding: 7px 12px;
+    font-size: 0.78rem;
+    min-height: 36px;
   }
 }
 
@@ -3253,28 +3257,38 @@ img {
 
 @media (max-width: 640px) {
   .section {
-    padding: 56px 0;
+    padding: 72px 0;
   }
 
   .hero {
-    padding: 42px 0 56px;
+    padding: 28px 0 68px;
+  }
+
+  .hero-stage-grid {
+    gap: 40px;
   }
 
   .section-split-head {
-    gap: 14px;
-    margin-bottom: 26px;
+    gap: 18px;
+    margin-bottom: 34px;
   }
 
   .section-title {
-    font-size: clamp(1.85rem, 7.6vw, 2.4rem);
+    font-size: clamp(1.95rem, 7.6vw, 2.5rem);
+    line-height: 1.12;
   }
 
-  /* Guarantee zero horizontal overflow on narrow phones */
+  /* Guarantee zero horizontal overflow with desktop-like breathing room */
   .events-grid,
   .social-grid,
   .credentials-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 20px;
+  }
+
+  .projects-list,
+  .manifesto-grid {
+    gap: 20px;
   }
 
   /* Single swipeable row for filter pills so sliding gold indicator stays aligned */
@@ -3282,77 +3296,97 @@ img {
     flex-wrap: nowrap;
     overflow-x: auto;
     max-width: 100%;
+    padding: 5px;
+    gap: 4px;
     -webkit-overflow-scrolling: touch;
   }
 
   .filter-btn {
     flex-shrink: 0;
     white-space: nowrap;
-    padding: 8px 14px;
-    min-height: 36px;
+    padding: 8px 15px;
+    min-height: 38px;
   }
 
   .manifesto-main,
   .manifesto-side {
-    padding: 22px 18px;
-    gap: 18px;
+    padding: 26px 22px;
+    gap: 22px;
   }
 
   .project-card {
-    padding: 20px 18px;
-    gap: 14px;
+    padding: 24px 20px;
+    gap: 18px;
   }
 
   .project-index {
-    font-size: 2.1rem;
+    font-size: 2.25rem;
   }
 
   .project-title {
-    font-size: 1.38rem;
+    font-size: 1.44rem;
+    margin-bottom: 8px;
   }
 
   .event-card.no-image {
-    padding: 18px;
-    min-height: 224px;
+    padding: 22px 20px;
+    gap: 16px;
+    min-height: 246px;
   }
 
   .idea-row {
-    padding: 20px 10px;
+    padding: 24px 12px;
+    gap: 10px;
   }
 
   .idea-row:hover {
-    padding-left: 10px;
+    padding-left: 12px;
   }
 
   .market-pulse {
     width: 100%;
-    padding: 10px 14px;
-    gap: 8px 14px;
+    margin-top: 26px;
+    padding: 13px 16px;
+    gap: 10px 16px;
   }
 
   .market-pulse-items {
-    gap: 8px 14px;
+    gap: 10px 16px;
   }
 
   .footer {
-    padding: 48px 0 calc(36px + env(safe-area-inset-bottom, 0px));
+    padding: 64px 0 calc(44px + env(safe-area-inset-bottom, 0px));
   }
 
   .contact-panel {
-    padding: 26px 18px;
+    padding: 32px 20px;
   }
 
   .contact-top {
+    margin-bottom: 28px;
+  }
+
+  .contact-pair {
+    gap: 16px;
     margin-bottom: 24px;
   }
 
   .contact-box {
-    padding: 18px;
+    padding: 22px 20px;
+    gap: 14px;
   }
 
   .contact-cv-bar,
   .contact-msg-form {
-    padding: 18px;
+    margin-top: 20px;
+    padding: 22px 18px;
+    gap: 16px;
+  }
+
+  .footer-socials {
+    margin-top: 26px;
+    padding-top: 22px;
+    gap: 12px;
   }
 
   .modal-panel {
@@ -3364,7 +3398,7 @@ img {
   .project-modal-panel,
   .lightbox-panel,
   .video-panel {
-    padding: 22px 18px;
+    padding: 26px 20px;
   }
 
   .modal-close {
@@ -3386,18 +3420,19 @@ img {
 
 @media (max-width: 540px) {
   .container {
-    padding: 0 16px;
+    padding: 0 20px;
   }
 
   .topbar-inner {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    gap: 8px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    column-gap: 10px;
+    row-gap: 10px;
   }
 
   .nav-logo {
-    font-size: 1.05rem;
-    gap: 7px;
+    font-size: 1.08rem;
+    gap: 8px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3406,86 +3441,87 @@ img {
 
   .nav-actions {
     flex-shrink: 0;
-    gap: 6px;
+    gap: 8px;
   }
 
   .lang-toggle {
     height: 36px;
-    padding: 0 10px;
+    padding: 0 11px;
   }
 
   .topbar-cta {
-    padding: 8px 13px;
-    font-size: 0.78rem;
+    padding: 8px 14px;
+    font-size: 0.79rem;
     white-space: nowrap;
   }
 
   .hero-kicker {
-    margin-bottom: 14px;
+    margin-bottom: 20px;
+    gap: 10px;
   }
 
   .hero-title {
-    font-size: clamp(2.15rem, 9.4vw, 2.8rem);
-    line-height: 1.07;
-    margin-bottom: 18px;
+    font-size: clamp(2.25rem, 9.2vw, 2.9rem);
+    line-height: 1.09;
+    margin-bottom: 22px;
   }
 
   .hero-lead {
-    font-size: 0.96rem;
-    line-height: 1.65;
-    margin-bottom: 20px;
+    font-size: 0.98rem;
+    line-height: 1.72;
+    margin-bottom: 26px;
   }
 
   .hero-pillars {
-    gap: 8px;
-    margin-bottom: 24px;
+    gap: 10px;
+    margin-bottom: 28px;
   }
 
   .pillar-chip {
-    padding: 6px 11px;
-    font-size: 0.78rem;
+    padding: 8px 13px;
+    font-size: 0.8rem;
   }
 
   .hero-cta {
-    gap: 10px;
+    gap: 12px;
   }
 
   .hero-cta .btn {
     min-height: 44px;
-    padding: 11px 18px;
-    font-size: 0.86rem;
-    flex: 1 1 auto;
+    padding: 12px 20px;
+    font-size: 0.88rem;
     justify-content: center;
   }
 
   .portrait-frame {
-    max-width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
   }
 
   .portrait-caption {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    padding: 12px 14px;
-    gap: 10px;
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    padding: 14px 16px;
+    gap: 12px;
   }
 
   .portrait-caption strong {
-    font-size: 1.06rem;
+    font-size: 1.12rem;
   }
 
   .portrait-nums {
-    gap: 12px;
+    gap: 14px;
   }
 
   .contact-box-actions .btn,
   .social-pill-link {
-    min-height: 42px;
+    min-height: 44px;
   }
 
   .social-pill-link {
-    padding: 10px 12px;
-    font-size: 0.84rem;
+    padding: 11px 14px;
+    font-size: 0.86rem;
   }
 
   /* Emir AI Chatbot mobile ergonomics & safe-area fit */
