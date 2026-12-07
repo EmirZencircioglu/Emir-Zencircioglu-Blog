@@ -450,23 +450,38 @@ def fetch_market_pulse() -> list[dict]:
     return items
 
 
+PREFERRED_FAST_MODELS = (
+    "gemini-flash-latest",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+)
+
+
 def _model_sort_key(name: str) -> tuple:
     lower = name.lower()
-    is_gemini = 0 if lower.startswith("gemini") else 1
+    if lower in PREFERRED_FAST_MODELS:
+        return (0, PREFERRED_FAST_MODELS.index(lower), 0, 0, lower)
     m = re.search(r"(\d+)(?:\.(\d+))?", lower)
     major = int(m.group(1)) if m else 0
     minor = int(m.group(2) or 0) if m else 0
-    # flash-lite / flash önce (hızlı), sonra pro, sonra diğerleri
-    if "flash" in lower and "lite" not in lower:
-        tier = 0
-    elif "flash" in lower:
+    # Hızlı ve ücretsiz katman dostu modeller önce; ağır/deneysel kod adlı modeller en sona
+    if lower.startswith("gemini") and "flash" in lower and "lite" in lower:
         tier = 1
-    elif "pro" in lower:
+    elif lower.startswith("gemini") and "flash" in lower:
         tier = 2
-    else:
+    elif lower.startswith("gemma"):
         tier = 3
+    elif lower.startswith("gemini") and "pro" in lower:
+        tier = 4
+    else:
+        tier = 5
     is_exp = 1 if any(tag in lower for tag in ("exp", "preview")) else 0
-    return (is_gemini, -major, -minor, tier, is_exp, lower)
+    return (tier, is_exp, -major, -minor, lower)
 
 
 def _discover_gemini_models(api_key: str) -> list[str]:
@@ -508,7 +523,7 @@ def _discover_gemini_models(api_key: str) -> list[str]:
     excluded = (
         "tts", "image", "embedding", "aqa", "robotics",
         "computer-use", "audio", "veo", "imagen", "lyria",
-        "transcribe", "nano-banana",
+        "transcribe", "nano-banana", "customtools", "omni", "deep-research",
     )
     candidates = []
     seen = set()
@@ -598,9 +613,9 @@ def _run_gemini_with_failover(
     api_key: str,
     payload_bytes: bytes,
     fallback_bytes: bytes,
-    timeout_sec: float = 12,
-    budget_sec: float = 24,
-    max_attempts: int = 4,
+    timeout_sec: float = 16,
+    budget_sec: float = 34,
+    max_attempts: int = 6,
 ) -> str:
     """Ücretsiz katman kotasını koruyarak sıralı (tekil) model failover uygular."""
     global _CACHED_GEMINI_MODEL
@@ -633,7 +648,7 @@ def _run_gemini_with_failover(
     for model_name in active_pool:
         if attempts >= max_attempts or time.monotonic() - start_ts > budget_sec:
             break
-        if quota_hits >= 2:
+        if quota_hits >= 4:
             break
         attempts += 1
         reply_text, err_msg, _ = _try_gemini_model(api_key, model_name, payload_bytes, fallback_bytes, timeout_sec)
@@ -681,7 +696,7 @@ def call_gemini_api(api_key: str, system_prompt: str, history: list, user_messag
         ensure_ascii=False,
     ).encode("utf-8")
 
-    return _run_gemini_with_failover(api_key, payload_bytes, fallback_bytes, timeout_sec=12, budget_sec=24)
+    return _run_gemini_with_failover(api_key, payload_bytes, fallback_bytes, timeout_sec=16, budget_sec=34, max_attempts=6)
 
 
 def _extract_translatable_payload(content: dict) -> dict:
@@ -1737,7 +1752,12 @@ class BlogHandler(BaseHTTPRequestHandler):
                 secret_data["gemini_api_key"] = api_key
             else:
                 secret_data.pop("gemini_api_key", None)
-            _CACHED_GEMINI_MODEL = None
+            secret_data.pop("gemini_working_model", None)
+            with _MODEL_STATE_LOCK:
+                _CACHED_GEMINI_MODEL = None
+                _MODEL_COOLDOWN.clear()
+                _DISCOVERED_MODELS_CACHE["ts"] = 0.0
+                _DISCOVERED_MODELS_CACHE["models"] = []
             _write_secret_file(secret_data)
             active_key, source = get_gemini_api_key()
             self._send_json(

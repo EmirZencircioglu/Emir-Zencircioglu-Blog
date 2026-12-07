@@ -1412,7 +1412,7 @@ function initChatbot(data) {
 
     async function callChatOnce() {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 24000) : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 38000) : null;
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
