@@ -131,6 +131,11 @@ function hydrateProfile(data) {
   setText("heroEventCount", (data.events || []).length);
   setText("heroIdeaCount", (data.ideas || []).length);
   setText("heroSocialCount", (data.socialPosts || []).length);
+  setText("qjProjCount", (data.projects || []).length);
+  setText("qjEventCount", (data.events || []).length);
+  setText("qjIdeaCount", (data.ideas || []).length);
+  setText("qjSocialCount", (data.socialPosts || []).length);
+  setText("qjCredCount", (data.credentials || []).length || "");
 
   const latestSocial = (data.socialPosts || [])[0];
   const latestIdea = (data.ideas || [])[0];
@@ -1049,24 +1054,41 @@ function initHeroCanvas() {
 }
 
 function initNavIndicator() {
-  const railWrap = document.getElementById("navLinks");
-  if (!railWrap) return;
+  const railLinks = Array.from(document.querySelectorAll("#navLinks .rail-item"));
+  const topLinks = Array.from(document.querySelectorAll("#topbarNav .topbar-nav-link"));
+  const allLinks = [...railLinks, ...topLinks];
+  if (!allLinks.length) return;
 
-  const links = Array.from(railWrap.querySelectorAll(".rail-item"));
-  const sectionIds = links.map((l) => l.dataset.section).filter(Boolean);
+  const sectionIds = Array.from(
+    new Set(allLinks.map((l) => l.dataset.section).filter(Boolean))
+  );
+
+  function setActiveSection(sectionId) {
+    railLinks.forEach((l) => l.classList.toggle("active", l.dataset.section === sectionId));
+    topLinks.forEach((l) => {
+      const isMatch = l.dataset.section === sectionId;
+      l.classList.toggle("active", isMatch);
+      if (isMatch && window.innerWidth <= 1080) {
+        l.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+    });
+  }
+
+  topLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      if (link.dataset.section) setActiveSection(link.dataset.section);
+    });
+  });
+
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          const match = links.find((l) => l.dataset.section === entry.target.id);
-          if (match) {
-            links.forEach((l) => l.classList.remove("active"));
-            match.classList.add("active");
-          }
+          setActiveSection(entry.target.id);
         }
       });
     },
-    { rootMargin: "-40% 0px -50% 0px" }
+    { rootMargin: "-35% 0px -55% 0px" }
   );
 
   sectionIds.forEach((id) => {
@@ -1644,17 +1666,24 @@ function renderCredentials(credentials, filter = "all") {
   const section = document.getElementById("credentials");
   const grid = document.getElementById("credentialsGrid");
   const railItem = document.getElementById("railCredentials");
+  const topNavItem = document.getElementById("topNavCredentials");
+  const quickJumpItem = document.getElementById("quickJumpCredentials");
   if (!section || !grid) return;
 
   const list = Array.isArray(credentials) ? credentials : [];
   if (!list.length) {
     section.classList.add("hidden");
     railItem?.classList.add("hidden");
+    topNavItem?.classList.add("hidden");
+    quickJumpItem?.classList.add("hidden");
     return;
   }
 
   section.classList.remove("hidden");
   railItem?.classList.remove("hidden");
+  topNavItem?.classList.remove("hidden");
+  quickJumpItem?.classList.remove("hidden");
+  setText("qjCredCount", list.length);
 
   const visible = filter === "all" ? list : list.filter((c) => c.kind === filter);
   if (!visible.length) {
@@ -1866,7 +1895,7 @@ function initLanguageToggle(initialData) {
     if (mailBtn) mailBtn.textContent = isEn ? "Send Email ↗" : "Mail Gönder ↗";
     if (copyMail) copyMail.textContent = isEn ? "Copy" : "Kopyala";
 
-    // Sağ navigasyon rayı
+    // Sağ navigasyon rayı, üst navigasyon ve hızlı geçiş butonları
     const railMap = {
       hero: isEn ? "Intro" : "Giriş",
       about: isEn ? "Profile" : "Profil",
@@ -1875,13 +1904,32 @@ function initLanguageToggle(initialData) {
       events: isEn ? "Summits" : "Zirveler",
       ideas: isEn ? "Ideas" : "Fikirler",
       social: isEn ? "Social" : "Sosyal Akış",
-      contact: isEn ? "Connect" : "Tanışalım",
+      contact: isEn ? "Contact" : "İletişim",
+    };
+    const quickJumpMap = {
+      about: isEn ? "Profile" : "Profil",
+      credentials: isEn ? "Credentials" : "Yetkinlikler",
+      projects: isEn ? "Projects" : "Projeler",
+      events: isEn ? "Summits & Firms" : "Zirve & Kurumlar",
+      ideas: isEn ? "Ideas" : "Fikirler",
+      social: isEn ? "Social Feed" : "Sosyal Akış",
+      contact: isEn ? "Contact" : "İletişim",
     };
     document.querySelectorAll(".rail-item").forEach((item) => {
       const lbl = item.querySelector(".rail-label");
       const key = item.dataset.section;
       if (lbl && railMap[key]) lbl.textContent = railMap[key];
     });
+    document.querySelectorAll("#topbarNav .topbar-nav-link").forEach((item) => {
+      const key = item.dataset.section;
+      if (railMap[key]) item.textContent = railMap[key];
+    });
+    document.querySelectorAll("#heroQuickJump .quick-jump-btn").forEach((item) => {
+      const lbl = item.querySelector(".qj-text");
+      const key = item.dataset.section;
+      if (lbl && quickJumpMap[key]) lbl.textContent = quickJumpMap[key];
+    });
+    setText("quickJumpLabel", isEn ? "QUICK JUMP" : "HIZLI GEÇİŞ");
 
     // Filtre butonları
     const filterText = {
