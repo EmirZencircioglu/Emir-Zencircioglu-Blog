@@ -104,15 +104,48 @@ systemctl daemon-reload
 systemctl enable --now emir-blog
 systemctl restart emir-blog
 
-echo "==> [6/7] Yardımcı komutlar (/usr/local/bin/update-blog, /usr/local/bin/enable-https) kuruluyor..."
+echo "==> [6/7] Yardımcı komutlar ve otomatik GitHub güncelleme zamanlayıcısı kuruluyor..."
 cat > /usr/local/bin/update-blog <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-git -C /opt/emir-blog pull --ff-only
-systemctl restart emir-blog
-echo "Blog güncellendi ve yeniden başlatıldı."
+git -C /opt/emir-blog fetch -q origin main
+LOCAL_REV="$(git -C /opt/emir-blog rev-parse HEAD)"
+REMOTE_REV="$(git -C /opt/emir-blog rev-parse origin/main)"
+if [ "$LOCAL_REV" != "$REMOTE_REV" ]; then
+  git -C /opt/emir-blog pull --ff-only origin main
+  systemctl restart emir-blog
+  echo "Blog güncellendi ($LOCAL_REV -> $REMOTE_REV) ve yeniden başlatıldı."
+else
+  echo "Blog zaten güncel ($LOCAL_REV)."
+fi
 EOF
 chmod +x /usr/local/bin/update-blog
+
+cat > /etc/systemd/system/emir-blog-autodeploy.service <<'EOF'
+[Unit]
+Description=Emir Blog GitHub Auto-Deploy Check
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/update-blog
+EOF
+
+cat > /etc/systemd/system/emir-blog-autodeploy.timer <<'EOF'
+[Unit]
+Description=Check GitHub main branch every 60 seconds for blog updates
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+Unit=emir-blog-autodeploy.service
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now emir-blog-autodeploy.timer
 
 cat > /usr/local/bin/enable-https <<EOF
 #!/usr/bin/env bash
