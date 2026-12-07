@@ -1929,7 +1929,8 @@ function initLanguageToggle(initialData) {
       const key = item.dataset.section;
       if (lbl && quickJumpMap[key]) lbl.textContent = quickJumpMap[key];
     });
-    setText("quickJumpLabel", isEn ? "QUICK JUMP" : "HIZLI GEÇİŞ");
+    setText("quickJumpLabel", isEn ? "QUICK ACCESS" : "HIZLI ERİŞİM");
+    setText("quickJumpSub", isEn ? "Jump straight to any section in one click" : "İncelemek istediğiniz bölüme tek tıkla geçin");
 
     // Filtre butonları
     const filterText = {

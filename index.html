@@ -131,6 +131,53 @@
   <main>
     <!-- HERO: MAGAZINE PORTRAIT + KINETIC STATEMENT -->
     <section class="hero" id="hero">
+      <!-- PROMINENT QUICK-JUMP DOCK (IMMEDIATELY VISIBLE ABOVE THE FOLD) -->
+      <div class="container">
+        <nav class="hero-quick-jump reveal-hero" id="heroQuickJump" style="--delay: 0.04s" aria-label="Bölümlere Hızlı Geçiş">
+          <div class="quick-jump-head">
+            <span class="quick-jump-badge"><span class="pulse-dot"></span> <span id="quickJumpLabel">HIZLI ERİŞİM</span></span>
+            <span class="quick-jump-sub" id="quickJumpSub">İncelemek istediğiniz bölüme tek tıkla geçin</span>
+          </div>
+          <div class="quick-jump-grid">
+            <a href="#about" class="quick-jump-btn" data-section="about">
+              <span class="qj-ico" aria-hidden="true">◎</span>
+              <span class="qj-text">Profil</span>
+              <span class="qj-arrow">↘</span>
+            </a>
+            <a href="#credentials" class="quick-jump-btn hidden" id="quickJumpCredentials" data-section="credentials">
+              <span class="qj-ico" aria-hidden="true">✦</span>
+              <span class="qj-text">Yetkinlikler</span>
+              <span class="qj-count" id="qjCredCount"></span>
+            </a>
+            <a href="#projects" class="quick-jump-btn qj-featured" data-section="projects">
+              <span class="qj-ico" aria-hidden="true">⚡</span>
+              <span class="qj-text">Projeler</span>
+              <span class="qj-count" id="qjProjCount">0</span>
+            </a>
+            <a href="#events" class="quick-jump-btn qj-featured" data-section="events">
+              <span class="qj-ico" aria-hidden="true">◆</span>
+              <span class="qj-text">Zirve &amp; Kurumlar</span>
+              <span class="qj-count" id="qjEventCount">0</span>
+            </a>
+            <a href="#ideas" class="quick-jump-btn" data-section="ideas">
+              <span class="qj-ico" aria-hidden="true">✎</span>
+              <span class="qj-text">Fikirler</span>
+              <span class="qj-count" id="qjIdeaCount">0</span>
+            </a>
+            <a href="#social" class="quick-jump-btn" data-section="social">
+              <span class="qj-ico" aria-hidden="true">↗</span>
+              <span class="qj-text">Sosyal Akış</span>
+              <span class="qj-count" id="qjSocialCount">0</span>
+            </a>
+            <a href="#contact" class="quick-jump-btn qj-contact" data-section="contact">
+              <span class="qj-ico" aria-hidden="true">✉</span>
+              <span class="qj-text">İletişim</span>
+              <span class="qj-arrow">↘</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
       <div class="container hero-stage-grid">
         <div class="hero-left">
           <div class="hero-kicker reveal-hero" style="--delay: 0.08s">
@@ -170,41 +217,6 @@
             <button type="button" class="btn btn-ghost cv-btn hidden magnetic" id="heroCvBtn" data-magnetic="0.2">
               <span id="heroCvBtnText">CV Görüntüle / İndir ↓</span>
             </button>
-          </div>
-
-          <!-- QUICK JUMP SECTION BUTTONS (INSTANT RECRUITER / VISITOR NAVIGATION) -->
-          <div class="hero-quick-jump reveal-hero" id="heroQuickJump" style="--delay: 0.66s" aria-label="Bölümlere Hızlı Geçiş">
-            <span class="quick-jump-label" id="quickJumpLabel">HIZLI GEÇİŞ</span>
-            <div class="quick-jump-grid">
-              <a href="#about" class="quick-jump-btn" data-section="about">
-                <span class="qj-text">Profil</span>
-                <span class="qj-arrow">↓</span>
-              </a>
-              <a href="#credentials" class="quick-jump-btn hidden" id="quickJumpCredentials" data-section="credentials">
-                <span class="qj-text">Yetkinlikler</span>
-                <span class="qj-count" id="qjCredCount"></span>
-              </a>
-              <a href="#projects" class="quick-jump-btn" data-section="projects">
-                <span class="qj-text">Projeler</span>
-                <span class="qj-count" id="qjProjCount">0</span>
-              </a>
-              <a href="#events" class="quick-jump-btn" data-section="events">
-                <span class="qj-text">Zirve &amp; Kurumlar</span>
-                <span class="qj-count" id="qjEventCount">0</span>
-              </a>
-              <a href="#ideas" class="quick-jump-btn" data-section="ideas">
-                <span class="qj-text">Fikirler</span>
-                <span class="qj-count" id="qjIdeaCount">0</span>
-              </a>
-              <a href="#social" class="quick-jump-btn" data-section="social">
-                <span class="qj-text">Sosyal Akış</span>
-                <span class="qj-count" id="qjSocialCount">0</span>
-              </a>
-              <a href="#contact" class="quick-jump-btn" data-section="contact">
-                <span class="qj-text">İletişim</span>
-                <span class="qj-arrow">↓</span>
-              </a>
-            </div>
           </div>
 
           <!-- LIVE MARKET PULSE STRIP (FX REFERENCE) -->
