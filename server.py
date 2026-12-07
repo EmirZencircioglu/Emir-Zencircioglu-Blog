@@ -1173,10 +1173,10 @@ def run_feed_bot_once() -> dict:
 
 
 def maybe_refresh_instagram_token(secret_data: dict) -> str:
-    """60 günlük Instagram long-lived token'ını 25 günü geçince otomatik yeniler."""
+    """60 günlük IGAA Instagram long-lived token'ını 25 günü geçince otomatik yeniler."""
     token = str(secret_data.get("ig_access_token") or "").strip()
-    if not token:
-        return ""
+    if not token or token.startswith("EAA"):
+        return token
     last_ref = int(secret_data.get("ig_token_refreshed_at") or 0)
     now_ts = int(time.time())
     if last_ref and (now_ts - last_ref) < 25 * 86400:
@@ -1201,30 +1201,84 @@ def maybe_refresh_instagram_token(secret_data: dict) -> str:
     return token
 
 
+def _fetch_ig_media_json(api_url: str) -> dict:
+    req = urllib.request.Request(api_url, headers={"User-Agent": "PersonalBlogSync/1.0"})
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _resolve_fb_ig_user_id(token: str) -> str | None:
+    """EAA Unified/Facebook token'ında Kullanıcı ID boşsa bağlı IG Business hesabını otomatik bulur."""
+    url = (
+        "https://graph.facebook.com/v22.0/me/accounts"
+        f"?fields=instagram_business_account&access_token={urllib.request.quote(token)}"
+    )
+    try:
+        resp = _fetch_ig_media_json(url)
+        for page in resp.get("data") or []:
+            ig_acc = page.get("instagram_business_account") or {}
+            if ig_acc.get("id"):
+                return str(ig_acc["id"])
+    except Exception:
+        pass
+    return None
+
+
 def sync_instagram_graph_api(ig_user_id: str | None = None, ig_token: str | None = None) -> int:
-    """Resmi Instagram Graph API (Instagram Login) üzerinden son paylaşımları çeker."""
+    """Resmi Instagram Graph API (hem EAA Unified Login hem IGAA Instagram Login) üzerinden paylaşımları çeker."""
     secret_data = load_secret() or {}
     token = str(ig_token or secret_data.get("ig_access_token") or "").strip()
     if not token:
         raise ValueError("Instagram Access Token gerekli.")
     target_id = str(ig_user_id or secret_data.get("ig_user_id") or "me").strip() or "me"
-    api_url = (
-        f"https://graph.instagram.com/{urllib.request.quote(target_id)}/media"
-        "?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
-        f"&limit=10&access_token={urllib.request.quote(token)}"
-    )
-    try:
-        req = urllib.request.Request(api_url, headers={"User-Agent": "PersonalBlogSync/1.0"})
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            ig_resp = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        detail = ""
+    fields = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp"
+    quoted_token = urllib.request.quote(token)
+
+    candidate_urls: list[str] = []
+    if token.startswith("EAA"):
+        resolved_id = target_id
+        if resolved_id == "me":
+            auto_id = _resolve_fb_ig_user_id(token)
+            if auto_id:
+                resolved_id = auto_id
+        if resolved_id != "me":
+            candidate_urls.append(
+                f"https://graph.facebook.com/v22.0/{urllib.request.quote(resolved_id)}/media"
+                f"?fields={fields}&limit=10&access_token={quoted_token}"
+            )
+        candidate_urls.append(
+            f"https://graph.instagram.com/{urllib.request.quote(target_id)}/media"
+            f"?fields={fields}&limit=10&access_token={quoted_token}"
+        )
+    else:
+        candidate_urls.append(
+            f"https://graph.instagram.com/{urllib.request.quote(target_id)}/media"
+            f"?fields={fields}&limit=10&access_token={quoted_token}"
+        )
+
+    ig_resp = None
+    last_err = None
+    for api_url in candidate_urls:
         try:
-            err_json = json.loads(e.read().decode("utf-8", errors="ignore"))
-            detail = str((err_json.get("error") or {}).get("message") or "")
-        except Exception:
-            pass
-        raise RuntimeError(f"Instagram API hatası ({e.code}){': ' + detail[:180] if detail else ''}") from e
+            ig_resp = _fetch_ig_media_json(api_url)
+            break
+        except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                err_json = json.loads(e.read().decode("utf-8", errors="ignore"))
+                detail = str((err_json.get("error") or {}).get("message") or "")
+            except Exception:
+                pass
+            last_err = RuntimeError(f"Instagram API hatası ({e.code}){': ' + detail[:180] if detail else ''}")
+        except Exception as e:
+            last_err = RuntimeError(f"Instagram bağlantısı başarısız: {e}")
+
+    if ig_resp is None:
+        if token.startswith("EAA") and target_id == "me":
+            raise RuntimeError(
+                f"{last_err} — EAA token için Instagram Kullanıcı ID kutusuna hesap ID'nizi (ör. 1784...) yazıp tekrar deneyin."
+            )
+        raise last_err or RuntimeError("Instagram API yanıt vermedi.")
 
     with CONTENT_LOCK:
         content = load_content()
