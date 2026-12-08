@@ -1424,8 +1424,11 @@ def fetch_linkedin_post_preview(raw_url: str) -> dict:
         title = (cleaned_og_title or first_body_line or "LinkedIn Paylaşımı")[:95]
 
     excerpt = re.sub(r"\s+", " ", body_text).strip()[:280]
+    full_desc = body_text.strip()[:2500]
     if not excerpt and cleaned_og_title and cleaned_og_title != title:
         excerpt = cleaned_og_title[:280]
+    if not full_desc:
+        full_desc = excerpt
 
     post_dt = (
         ld_date
@@ -1433,6 +1436,8 @@ def fetch_linkedin_post_preview(raw_url: str) -> dict:
         or _linkedin_snowflake_datetime(url)
         or _linkedin_snowflake_datetime(page_html)
     )
+    eff_dt = post_dt or datetime.now(TR_TZ)
+    month_year = f"{TR_MONTHS[eff_dt.month]} {eff_dt.year}"
 
     candidate_img = (ld_image or og_image or "").strip()
     bad_img_markers = ("static.licdn.com", "aero-v1", "linkedin-logo", "default-og-image", "li-bug")
@@ -1444,8 +1449,10 @@ def fetch_linkedin_post_preview(raw_url: str) -> dict:
         "platform": "linkedin",
         "platformLabel": "LinkedIn",
         "date": format_tr_date(post_dt),
+        "monthYear": month_year,
         "title": title,
         "excerpt": excerpt,
+        "fullDescription": full_desc,
         "image": saved_img,
         "metric": "LinkedIn",
         "url": clean_url,
@@ -2069,6 +2076,7 @@ class BlogHandler(BaseHTTPRequestHandler):
             body = self._read_json_body(8192) or {}
             raw_url = str(body.get("url") or "").strip()
             publish = bool(body.get("publish"))
+            target = str(body.get("target") or "socialPosts").strip()
             try:
                 preview = fetch_linkedin_post_preview(raw_url)
             except (ValueError, RuntimeError) as e:
@@ -2084,13 +2092,48 @@ class BlogHandler(BaseHTTPRequestHandler):
 
             with CONTENT_LOCK:
                 content = load_content()
+                if target == "events":
+                    existing_urls = {str(ev.get("linkedinUrl") or "").rstrip("/") for ev in content.get("events", [])}
+                    if preview["url"].rstrip("/") in existing_urls:
+                        self._send_json(409, {"error": "Bu LinkedIn gönderisi zaten Etkinlik & Zirveler'de ekli."})
+                        return
+                    ev_labels = {"zirve": "Zirve", "sirket": "Şirket & Kurum", "etkinlik": "Topluluk"}
+                    ev_cat = str(body.get("category") or "sirket").strip()
+                    if ev_cat not in ev_labels:
+                        ev_cat = "sirket"
+                    ev_place = str(body.get("place") or "").strip() or "İstanbul"
+                    new_event = {
+                        "id": f"ev-li-{uuid.uuid4().hex[:8]}",
+                        "category": ev_cat,
+                        "categoryLabel": ev_labels[ev_cat],
+                        "date": preview.get("monthYear") or preview["date"],
+                        "place": ev_place,
+                        "title": preview["title"],
+                        "description": preview.get("fullDescription") or preview["excerpt"],
+                        "linkedinUrl": preview["url"],
+                        "instagramUrl": None,
+                        "otherUrl": None,
+                        "image": preview["image"],
+                    }
+                    content.setdefault("events", []).insert(0, new_event)
+                    save_content(content)
+                    self._send_json(201, {"ok": True, "published": True, "item": new_event})
+                    return
+
                 existing_urls = {str(p.get("url") or "").rstrip("/") for p in content.get("socialPosts", [])}
                 if preview["url"].rstrip("/") in existing_urls:
                     self._send_json(409, {"error": "Bu LinkedIn gönderisi zaten Sosyal Akış'ta ekli."})
                     return
                 new_post = {
                     "id": f"li-{uuid.uuid4().hex[:8]}",
-                    **preview,
+                    "platform": preview["platform"],
+                    "platformLabel": preview["platformLabel"],
+                    "date": preview["date"],
+                    "title": preview["title"],
+                    "excerpt": preview["excerpt"],
+                    "image": preview["image"],
+                    "metric": preview["metric"],
+                    "url": preview["url"],
                 }
                 content.setdefault("socialPosts", []).insert(0, new_post)
                 save_content(content)

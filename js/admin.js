@@ -1019,6 +1019,64 @@ function initPublishForms() {
     await publishItem("ideas", item, e.target, "ideaPreview", "ideaRemoveImgBtn");
   });
 
+  // LinkedIn Linkinden Hızlı Etkinlik/Zirve Ekle
+  async function handleLinkedInEventImport(publishNow) {
+    const urlInput = document.getElementById("evLiImportUrl");
+    const pubBtn = document.getElementById("evLiQuickPublishBtn");
+    const fillBtn = document.getElementById("evLiQuickFillBtn");
+    const rawUrl = (urlInput?.value || "").trim();
+    if (!rawUrl) {
+      showToast("Önce bir LinkedIn gönderi linki yapıştır.", true);
+      urlInput?.focus();
+      return;
+    }
+    if (pubBtn) pubBtn.disabled = true;
+    if (fillBtn) fillBtn.disabled = true;
+    showToast(publishNow ? "LinkedIn etkinliği çekilip yayınlanıyor..." : "LinkedIn gönderisi okunuyor...");
+    try {
+      const res = await fetch("/api/admin/import/linkedin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: rawUrl,
+          publish: publishNow,
+          target: "events",
+          category: val("evCategory") || "sirket",
+          place: val("evPlace") || "İstanbul",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "LinkedIn gönderisi okunamadı.", true);
+        return;
+      }
+      if (data.published) {
+        if (urlInput) urlInput.value = "";
+        showToast("Etkinlik LinkedIn'den çekilip yayınlandı!");
+        await loadAdminContent();
+      } else if (data.preview) {
+        const p = data.preview;
+        cancelEditing("formEvent");
+        setVal("evDate", p.monthYear || p.date || "");
+        if (!val("evPlace")) setVal("evPlace", "İstanbul");
+        setVal("evTitle", p.title || "");
+        setVal("evDesc", p.fullDescription || p.excerpt || "");
+        setVal("evLinkedinUrl", p.url || rawUrl);
+        setVal("evImageUrl", p.image || "");
+        syncImagePreview("evImageUrl", "evPreview", "evRemoveImgBtn");
+        showToast("Etkinlik bilgileri dolduruldu! Kategori/mekan kontrol edip yayınlayabilirsin.");
+      }
+    } catch {
+      showToast("Sunucu bağlantısı kurulamadı.", true);
+    } finally {
+      if (pubBtn) pubBtn.disabled = false;
+      if (fillBtn) fillBtn.disabled = false;
+    }
+  }
+
+  document.getElementById("evLiQuickPublishBtn")?.addEventListener("click", () => handleLinkedInEventImport(true));
+  document.getElementById("evLiQuickFillBtn")?.addEventListener("click", () => handleLinkedInEventImport(false));
+
   // Event / Summit
   document.getElementById("formEvent")?.addEventListener("submit", async (e) => {
     e.preventDefault();
