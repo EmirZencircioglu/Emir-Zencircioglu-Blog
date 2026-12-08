@@ -926,6 +926,59 @@ function initPublishForms() {
     etkinlik: "Topluluk",
   };
 
+  // LinkedIn Linkinden Hızlı Ekle (Tek Tıkla Yayınla veya Formu Doldur)
+  async function handleLinkedInImport(publishNow) {
+    const urlInput = document.getElementById("liImportUrl");
+    const pubBtn = document.getElementById("liQuickPublishBtn");
+    const fillBtn = document.getElementById("liQuickFillBtn");
+    const rawUrl = (urlInput?.value || "").trim();
+    if (!rawUrl) {
+      showToast("Önce bir LinkedIn gönderi linki yapıştır.", true);
+      urlInput?.focus();
+      return;
+    }
+    if (pubBtn) pubBtn.disabled = true;
+    if (fillBtn) fillBtn.disabled = true;
+    showToast(publishNow ? "LinkedIn gönderisi çekilip yayınlanıyor..." : "LinkedIn gönderisi okunuyor...");
+    try {
+      const res = await fetch("/api/admin/import/linkedin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: rawUrl, publish: publishNow }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "LinkedIn gönderisi okunamadı.", true);
+        return;
+      }
+      if (data.published) {
+        if (urlInput) urlInput.value = "";
+        showToast("LinkedIn gönderisi anında yayınlandı!");
+        await loadAdminContent();
+      } else if (data.preview) {
+        const p = data.preview;
+        cancelEditing("formSocial");
+        setSocialPlatformUI("linkedin");
+        setVal("socDate", p.date || "");
+        setVal("socMetric", p.metric || "LinkedIn");
+        setVal("socTitle", p.title || "");
+        setVal("socExcerpt", p.excerpt || "");
+        setVal("socUrl", p.url || rawUrl);
+        setVal("socImageUrl", p.image || "");
+        syncImagePreview("socImageUrl", "socPreview", "socRemoveImgBtn");
+        showToast("Bilgiler dolduruldu! Kontrol edip yayınlayabilirsin.");
+      }
+    } catch {
+      showToast("Sunucu bağlantısı kurulamadı.", true);
+    } finally {
+      if (pubBtn) pubBtn.disabled = false;
+      if (fillBtn) fillBtn.disabled = false;
+    }
+  }
+
+  document.getElementById("liQuickPublishBtn")?.addEventListener("click", () => handleLinkedInImport(true));
+  document.getElementById("liQuickFillBtn")?.addEventListener("click", () => handleLinkedInImport(false));
+
   // Social Post
   document.getElementById("formSocial")?.addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -844,3 +844,55 @@
   border-bottom: 2px solid var(--gold);
   box-shadow: inset 0 -2px 0 rgba(245, 208, 97, 0.45);
 }
+
+/* LinkedIn Linkinden Hızlı İçe Aktarma */
+.li-quick-import {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(9, 14, 12, 0.55));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.li-quick-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.li-quick-head strong {
+  font-size: 0.96rem;
+  color: #7dd3fc;
+}
+
+.li-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.li-quick-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.li-quick-row input:focus {
+  border-color: #38bdf8;
+}
+
+@media (max-width: 768px) {
+  .li-quick-row input {
+    font-size: 16px;
+  }
+}

@@ -1313,6 +1313,145 @@ def sync_instagram_graph_api(ig_user_id: str | None = None, ig_token: str | None
         return len(new_posts)
 
 
+def _extract_meta_tag(page_html: str, prop: str) -> str:
+    patterns = [
+        rf'<meta[^>]+(?:property|name)=["\']{re.escape(prop)}["\'][^>]+content=["\']([^"\']*)["\']',
+        rf'<meta[^>]+content=["\']([^"\']*)["\'][^>]+(?:property|name)=["\']{re.escape(prop)}["\']',
+    ]
+    for pat in patterns:
+        m = re.search(pat, page_html, flags=re.IGNORECASE)
+        if m and m.group(1).strip():
+            return html.unescape(m.group(1)).strip()
+    return ""
+
+
+def _linkedin_snowflake_datetime(text: str) -> datetime | None:
+    """LinkedIn 19 haneli activity/ugcPost Snowflake ID'sinden kesin paylaşım tarihini çıkarır."""
+    m = re.search(r"(?:activity|ugcPost|share)[:\-](\d{18,20})", text or "")
+    if not m:
+        return None
+    try:
+        ms = int(m.group(1)) >> 22
+        if 1_400_000_000_000 < ms < 2_500_000_000_000:
+            return datetime.fromtimestamp(ms / 1000.0, tz=TR_TZ)
+    except Exception:
+        pass
+    return None
+
+
+def _clean_linkedin_title(raw_title: str) -> str:
+    t = re.sub(r"\s+", " ", raw_title or "").strip()
+    t = re.sub(r"\s*\|\s*LinkedIn\s*$", "", t, flags=re.IGNORECASE)
+    # "Emir Zencircioğlu on LinkedIn: ..." veya "Emir Zencircioğlu LinkedIn'de: ..." önekini temizle
+    m = re.match(r"^.{2,60}?\s+(?:on LinkedIn|LinkedIn'de)\s*:\s*(.+)$", t, flags=re.IGNORECASE)
+    if m and len(m.group(1).strip()) >= 8:
+        t = m.group(1).strip()
+    return t.strip(' "\'“”')
+
+
+def fetch_linkedin_post_preview(raw_url: str) -> dict:
+    """Herkese açık bir LinkedIn gönderi linkinden başlık, özet, tarih ve görseli otomatik çeker."""
+    url = str(raw_url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise ValueError("Geçerli bir https:// LinkedIn gönderi linki girin.")
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if not (host == "linkedin.com" or host.endswith(".linkedin.com") or host == "lnkd.in"):
+        raise ValueError("Yalnızca linkedin.com veya lnkd.in gönderi linkleri desteklenir.")
+
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=14) as resp:
+            final_url = resp.geturl() or url
+            page_html = resp.read(2 * 1024 * 1024).decode("utf-8", errors="ignore")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"LinkedIn sayfası okunamadı (HTTP {e.code}). Gönderinin herkese açık olduğundan emin olun.") from e
+    except Exception as e:
+        raise RuntimeError(f"LinkedIn bağlantısı başarısız: {e}") from e
+
+    # Takip parametrelerini (?utm_..., ?rcm=...) temizle
+    clean_parsed = urlparse(final_url)
+    clean_url = f"{clean_parsed.scheme}://{clean_parsed.netloc}{clean_parsed.path}".rstrip("/") or final_url
+
+    ld_body = ""
+    ld_headline = ""
+    ld_date = None
+    ld_image = ""
+    for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page_html, flags=re.IGNORECASE | re.DOTALL):
+        try:
+            blob = json.loads(m.group(1).strip())
+        except Exception:
+            continue
+        objs = blob if isinstance(blob, list) else [blob]
+        for obj in objs:
+            if not isinstance(obj, dict):
+                continue
+            if not ld_body and obj.get("articleBody"):
+                ld_body = html.unescape(str(obj.get("articleBody"))).strip()
+            if not ld_headline and obj.get("headline"):
+                ld_headline = html.unescape(str(obj.get("headline"))).strip()
+            if not ld_date and obj.get("datePublished"):
+                ld_date = parse_any_datetime(obj.get("datePublished"))
+            if not ld_image and obj.get("image"):
+                img_field = obj.get("image")
+                if isinstance(img_field, str):
+                    ld_image = img_field
+                elif isinstance(img_field, dict):
+                    ld_image = str(img_field.get("url") or img_field.get("contentUrl") or "")
+                elif isinstance(img_field, list) and img_field:
+                    first = img_field[0]
+                    ld_image = first if isinstance(first, str) else str((first or {}).get("url") or (first or {}).get("contentUrl") or "")
+
+    og_title = _extract_meta_tag(page_html, "og:title") or _extract_meta_tag(page_html, "twitter:title")
+    og_desc = _extract_meta_tag(page_html, "og:description") or _extract_meta_tag(page_html, "twitter:description")
+    og_image = _extract_meta_tag(page_html, "og:image") or _extract_meta_tag(page_html, "twitter:image")
+
+    body_text = ld_body or og_desc or ""
+    body_lines = [ln.strip() for ln in body_text.splitlines() if ln.strip()]
+    first_body_line = body_lines[0] if body_lines else ""
+
+    cleaned_og_title = _clean_linkedin_title(ld_headline or og_title)
+    if first_body_line and (not cleaned_og_title or len(cleaned_og_title) < 12 or "linkedin" in cleaned_og_title.lower()):
+        title = first_body_line[:95]
+    else:
+        title = (cleaned_og_title or first_body_line or "LinkedIn Paylaşımı")[:95]
+
+    excerpt = re.sub(r"\s+", " ", body_text).strip()[:280]
+    if not excerpt and cleaned_og_title and cleaned_og_title != title:
+        excerpt = cleaned_og_title[:280]
+
+    post_dt = (
+        ld_date
+        or _linkedin_snowflake_datetime(clean_url)
+        or _linkedin_snowflake_datetime(url)
+        or _linkedin_snowflake_datetime(page_html)
+    )
+
+    candidate_img = (ld_image or og_image or "").strip()
+    bad_img_markers = ("static.licdn.com", "aero-v1", "linkedin-logo", "default-og-image", "li-bug")
+    saved_img = None
+    if candidate_img and not any(b in candidate_img.lower() for b in bad_img_markers):
+        saved_img = download_image_safely(candidate_img)
+
+    return {
+        "platform": "linkedin",
+        "platformLabel": "LinkedIn",
+        "date": format_tr_date(post_dt),
+        "title": title,
+        "excerpt": excerpt,
+        "image": saved_img,
+        "metric": "LinkedIn",
+        "url": clean_url,
+    }
+
+
 def sync_github_user_repos(gh_user: str) -> int:
     repos = fetch_github_repos(gh_user)
     with CONTENT_LOCK:
@@ -1924,6 +2063,38 @@ class BlogHandler(BaseHTTPRequestHandler):
                     "igMasked": mask_gemini_key(ig_token),
                 },
             )
+            return
+
+        if path == "/api/admin/import/linkedin":
+            body = self._read_json_body(8192) or {}
+            raw_url = str(body.get("url") or "").strip()
+            publish = bool(body.get("publish"))
+            try:
+                preview = fetch_linkedin_post_preview(raw_url)
+            except (ValueError, RuntimeError) as e:
+                self._send_json(400, {"error": str(e)})
+                return
+            except Exception as e:
+                self._send_json(500, {"error": f"LinkedIn gönderisi çekilemedi: {e}"})
+                return
+
+            if not publish:
+                self._send_json(200, {"ok": True, "published": False, "preview": preview})
+                return
+
+            with CONTENT_LOCK:
+                content = load_content()
+                existing_urls = {str(p.get("url") or "").rstrip("/") for p in content.get("socialPosts", [])}
+                if preview["url"].rstrip("/") in existing_urls:
+                    self._send_json(409, {"error": "Bu LinkedIn gönderisi zaten Sosyal Akış'ta ekli."})
+                    return
+                new_post = {
+                    "id": f"li-{uuid.uuid4().hex[:8]}",
+                    **preview,
+                }
+                content.setdefault("socialPosts", []).insert(0, new_post)
+                save_content(content)
+            self._send_json(201, {"ok": True, "published": True, "item": new_post})
             return
 
         if path == "/api/admin/upload":
