@@ -753,7 +753,7 @@ function initModals(data) {
     const body = document.getElementById("modalArticleBody");
     if (body) {
       const coverHtml = idea.image
-        ? `<img src="${escapeHtml(idea.image)}" alt="${escapeHtml(idea.title)}" class="article-modal-cover" />`
+        ? `<img src="${escapeHtml(idea.image)}" alt="${escapeHtml(idea.title)}" class="article-modal-cover" loading="lazy" decoding="async" />`
         : "";
       body.innerHTML = coverHtml + (idea.content || []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
     }

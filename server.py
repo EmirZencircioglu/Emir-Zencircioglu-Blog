@@ -32,7 +32,6 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -2345,10 +2344,31 @@ class BlogHandler(BaseHTTPRequestHandler):
         if not mime:
             mime = "application/octet-stream"
 
+        is_html = rel in ("index.html", "admin.html")
+        is_immutable_upload = parts[0] == "uploads" and len(parts) == 2
+
+        # Statik varlıklar için hızlı ETag / 304 önbellek doğrulaması (HTML hariç)
+        etag = ""
+        if not is_html:
+            try:
+                st = target.stat()
+                etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header(
+                        "Cache-Control",
+                        "public, max-age=31536000, immutable" if is_immutable_upload else "public, max-age=300, must-revalidate",
+                    )
+                    self.end_headers()
+                    return
+            except OSError:
+                etag = ""
+
         with target.open("rb") as f:
             data = f.read()
 
-        # Ana sayfa için dinamik Open Graph (LinkedIn / WhatsApp link önizleme kartı) enjeksiyonu
+        # Ana sayfa için dinamik Open Graph + LCP portre ön-yükleme (Unsplash isteği olmadan)
         if rel == "index.html":
             try:
                 content = load_content()
@@ -2366,17 +2386,19 @@ class BlogHandler(BaseHTTPRequestHandler):
                     og_img = f"{base_url}{raw_img}"
 
                 meta_lines = [
-                    f'<meta property="og:type" content="website" />',
+                    '<meta property="og:type" content="website" />',
                     f'<meta property="og:url" content="{html.escape(base_url)}/" />',
                     f'<meta property="og:title" content="{html.escape(name)} — {html.escape(role)}" />',
                     f'<meta property="og:description" content="{html.escape(desc)}" />',
-                    f'<meta name="twitter:card" content="summary_large_image" />',
+                    '<meta name="twitter:card" content="summary_large_image" />',
                     f'<meta name="twitter:title" content="{html.escape(name)} — {html.escape(role)}" />',
                     f'<meta name="twitter:description" content="{html.escape(desc)}" />',
                 ]
                 if og_img:
                     meta_lines.append(f'<meta property="og:image" content="{html.escape(og_img)}" />')
                     meta_lines.append(f'<meta name="twitter:image" content="{html.escape(og_img)}" />')
+                if raw_img:
+                    meta_lines.append(f'<link rel="preload" as="image" href="{html.escape(raw_img)}" fetchpriority="high" />')
                 html_text = data.decode("utf-8").replace("</head>", "  " + "\n  ".join(meta_lines) + "\n</head>", 1)
                 data = html_text.encode("utf-8")
             except Exception:
@@ -2386,6 +2408,14 @@ class BlogHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
+        if is_html:
+            self.send_header("Cache-Control", "no-cache")
+        elif is_immutable_upload:
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            self.send_header("Cache-Control", "public, max-age=300, must-revalidate")
+        if etag:
+            self.send_header("ETag", etag)
         query_str = urlparse(self.path).query or ""
         if target.suffix.lower() == ".pdf" and "download=1" in query_str:
             if "lang=en" in query_str:
